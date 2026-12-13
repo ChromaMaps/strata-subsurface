@@ -963,23 +963,23 @@ proj4.defs('TM10','+proj=tmerc +lat_0=0 +lon_0=-115 +k=0.9992 +x_0=500000 +y_0=0
 
 /* ============ Column detection ============ */
 const ALIAS = {
-  id:['borehole_id','boreholeid','bh_id','bhid','hole_id','holeid','gic_well_id','gicwellid','well_id','wellid','awwid','id','uwi','location_id','site_id'],
+  id:['borehole_id','boreholeid','bh_id','bhid','hole_id','holeid','gic_well_id','gicwellid','well_id','wellid','awwid','id','uwi','location_id','site_id','borehole_name','name'],
   name:['name','borehole_name','bh_name','hole_name','well_name','label','site_name'],
-  lat:['latitude','lat','lat_dd','y_wgs84','dd_lat','lat83'],
-  lon:['longitude','long','lon','lng','long_dd','lon_dd','x_wgs84','dd_long','long83'],
-  east:['easting','utm_e','utm_easting','x','east','x_coord'],
-  north:['northing','utm_n','utm_northing','y','north','y_coord'],
+  lat:['latitude','lat','lat_dd','y_wgs84','dd_lat','lat83','lat_nad83','lat_wgs84','latitude_nad83'],
+  lon:['longitude','long','lon','lng','long_dd','lon_dd','x_wgs84','dd_long','long83','long_nad83','lon_nad83','long_wgs84','lon_wgs84','longitude_nad83'],
+  east:['easting','utm_e','utm_easting','x','east','x_coord','e_10tm83','e_10tm'],
+  north:['northing','utm_n','utm_northing','y','north','y_coord','n_10tm83','n_10tm'],
   zone:['utm_zone','zone'],
-  elev:['elevation','elev','ground_elevation','gs_elev','collar_elev','z','ground_elev','surface_elevation','elev_m','elevation_m'],
+  elev:['elevation','elev','ground_elevation','gs_elev','collar_elev','z','ground_elev','surface_elevation','elev_m','elevation_m','el_dr_masl','elev_masl','elevation_masl'],
   depth:['total_depth','totaldepth','depth','td','final_depth','well_depth','depth_m','total_depth_m','total_depth_drilled'],
   date:['date','drill_date','date_drilled','drilling_date','completion_date','year'],
   method:['method','drill_method','drilling_method','type','well_type','borehole_type'],
   source:['source','source_id','sourceid','project','reference'],
   // interval
-  ikey:['borehole_id','boreholeid','bh_id','bhid','hole_id','holeid','gic_well_id','well_id','wellid','awwid','id','uwi','location_id'],
-  top:['top','from','depth_from','from_m','top_depth','top_m','interval_top','start_depth'],
-  bot:['bottom','to','depth_to','to_m','bottom_depth','bottom_m','base','interval_bottom','end_depth'],
-  desc:['description','lithology','lith_desc','material','material_description','desc','lithology_description','geology'],
+  ikey:['borehole_id','boreholeid','bh_id','bhid','hole_id','holeid','gic_well_id','well_id','wellid','awwid','id','uwi','location_id','borehole_name','bh_name','hole_name','well_name','name'],
+  top:['from_depth_mbgs','int_top_depth','top','from','depth_from','from_m','top_depth','top_m','interval_top','start_depth','from_depth'],
+  bot:['to_depth_mbgs','int_bot_depth','bottom','to','depth_to','to_m','bottom_depth','bottom_m','base','interval_bottom','end_depth','to_depth'],
+  desc:['description','lithology','lith_desc','material','material_description','desc','lithology_description','geology','full_text','pri_material'],
   colour:['colour','color','material_colour','material_color']
 };
 const norm = s => String(s||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
@@ -1488,7 +1488,7 @@ function showDiag(d){
     ['Boreholes missing elevation',d.noElev],['Intervals classed "Unknown"',d.unknownLith+pct(d.unknownLith,d.intervalsMatched)]];
   const warn=[]; if(d.imported===0) warn.push('Nothing imported. Check the coordinate columns.');
   if(d.intervalsRead&&d.intervalsMatched/d.intervalsRead<0.8) warn.push('Many intervals did not link. The interval key column probably isn\'t the same field as the borehole ID.');
-  if(d.noElev) warn.push('Some boreholes lack elevation. Use "Estimate missing elevations" on the Explore tab before building sections.');
+  if(d.noElev) warn.push('Some boreholes lack collar elevation; missing elevations are estimated from the DEM automatically when you build a section.');
   if(d.intervalsMatched&&d.unknownLith/d.intervalsMatched>0.25) warn.push('Over 25% of intervals unclassified. Send me sample descriptions to tune the keywords.');
   $('diag').innerHTML=`<b>${esc(d.source)}</b>${d.file?' · '+esc(d.file):''}<table class="kv">${rows.map(([k,v])=>`<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>${warn.map(w=>`<div class="warnln">⚠ ${esc(w)}</div>`).join('')}`;
   $('diagBox').open=true;
@@ -2228,7 +2228,7 @@ function drawSection(){
   if(!SECTION)return; const S=SECTION, {total,relative}=S;
   const wrap=$('secWrap');
   const out=renderSectionSVG(Math.max(wrap.clientWidth-2,500), Math.max(wrap.clientHeight-2,240));
-  if(!out){wrap.textContent='No boreholes with usable collar elevations. Use Estimate missing elevations or select other boreholes.';return;}
+  if(!out){wrap.textContent='No boreholes with usable collar elevations. Enable "Estimate missing collar elevations from DEM" under Section › Advanced section settings, or select other boreholes.';return;}
   const {svg:s,plot,items,BM,showLine}=out;
   S.plot=plot;
   wrap.innerHTML="<div class=\"sectionCanvas\">"+s+"</div>";
@@ -3175,7 +3175,7 @@ const V3_FILL_MAX=2500;
 async function v3FillCollars(wells,tok){
   if(SECTION) for(const it of SECTION.items) if(it.b.elev==null&&it.collar!=null) V3.cz.set(bhKey(it.b),{z:it.collar,src:it.collarSrc||'DEM profile (estimated)'});
   const todo=wells.filter(b=>b.elev==null&&!V3.cz.has(bhKey(b))); if(!todo.length) return '';
-  if(todo.length>V3_FILL_MAX) return ` · ${todo.length} need collar elevations: use Explore › Estimate missing elevations`;
+  if(todo.length>V3_FILL_MAX) return ` · ${todo.length} need collar elevations (too many to fetch at once; zoom in or filter)`;
   v3Busy(`Looking up ${todo.length} collar elevation${todo.length===1?'':'s'} from the 90 m DEM…`);
   try{ const el=await demLookup(todo.map(b=>[b.lat,b.lon])); let k=0;
     todo.forEach((b,i)=>{ if(el[i]!=null){ b.elev=+el[i].toFixed(1); b.elevSrc='DEM (90 m)'; k++; } });
