@@ -1746,21 +1746,22 @@ async function odataAll(url,cap,onPage,signal){
   }
   return out.slice(0,cap);
 }
-let OD_NOSELECT=false, OD_BATCH=25;
-/* query with automatic fallbacks: drop $select on 400 */
-async function odQuery(set,filter,sel,cap=1e7,onPage=null,signal=null){
-  const mk=()=>`${AWWID}${set}?$filter=${encodeURIComponent(filter)}${sel&&!OD_NOSELECT?'&$select='+sel:''}`;
+let OD_NOSELECT=false, OD_NOEXPAND=false, OD_BATCH=50;
+/* query with automatic fallbacks: drop $expand or $select on 400 */
+async function odQuery(set,filter,sel,cap=1e7,onPage=null,signal=null,expand=null){
+  const mk=()=>`${AWWID}${set}?$filter=${encodeURIComponent(filter)}${sel&&!OD_NOSELECT?'&$select='+sel:''}${expand&&!OD_NOEXPAND?'&$expand='+expand:''}`;
   try{ return await odataAll(mk(),cap,onPage,signal); }
   catch(e){
+    if(e.status===400&&expand&&!OD_NOEXPAND){ OD_NOEXPAND=true; logMsg('Service rejected $expand; falling back to separate lithology queries','err'); return await odataAll(mk(),cap,onPage,signal); }
     if(e.status===400&&sel&&!OD_NOSELECT){ OD_NOSELECT=true; logMsg('Service rejected $select; retrying with all columns','err'); return await odataAll(mk(),cap,onPage,signal); }
     throw e; }
 }
 /* Sequential-within-worker batch query (caller controls overall concurrency) */
-async function odBatchIds(set,key,type,ids,sel,signal){
+async function odBatchIds(set,key,type,ids,sel,signal,expand=null){
   const out=[];
   const runOne=async sub=>{
     if(!sub.length) return;
-    try{ out.push(...await odQuery(set,sub.map(v=>`${key} eq ${odVal(v,type)}`).join(' or '),sel,1e7,null,signal)); }
+    try{ out.push(...await odQuery(set,sub.map(v=>`${key} eq ${odVal(v,type)}`).join(' or '),sel,1e7,null,signal,expand)); }
     catch(e){
       if(e.aborted) throw e;
       if((e.status===400||e.status===414||e.status===500)&&sub.length>4){
@@ -1840,18 +1841,24 @@ async function fetchAwwid(){
     const fresh=wells.filter(w=>!have.has(String(w[F.kGic]??w[F.kWell])));
     if(!fresh.length){ prog(`all ${wells.length} wells already loaded`); toast('All wells in this area are already loaded'); return; }
     wells=fresh;
-    // Controlled 4-worker pipeline (no nested concurrency storm); partial batches survive single-batch errors
+    // 6-worker pipeline using OData $expand to fetch WellReports + Lithologies in one request per batch
     const rSel=[F.rWell,F.rId,F.rTD,F.rDate,F.rType].filter(Boolean).join(',');
     const lSel=[F.lRep,F.lDep,F.lFrom,F.lMat,F.lDesc,F.lCol,F.lWB].filter(Boolean).join(',');
+    const lExpand=`${F.Li}${lSel&&!OD_NOSELECT?`($select=${lSel})`:''}`;
     const reports=[], liths=[]; let nDone=0, nErr=0;
     const batches=chunk(wells,OD_BATCH);
     prog(`logs: 0 / ${wells.length} wells`,32);
-    await pool(batches,4,async ws=>{
+    await pool(batches,6,async ws=>{
       if(sig.aborted) return;
       try{
-        const reps=await odBatchIds(F.R,F.rWell,ptype(F.R,F.rWell),ws.map(x=>x[F.kWell]),rSel,sig);
+        const reps=await odBatchIds(F.R,F.rWell,ptype(F.R,F.rWell),ws.map(x=>x[F.kWell]),rSel,sig,OD_NOEXPAND?null:lExpand);
         reports.push(...reps);
-        const rids=[...new Set(reps.map(r=>r[F.rId]))];
+        const missingRids=[];
+        for(const r of reps){
+          if(Array.isArray(r[F.Li])) liths.push(...r[F.Li]);
+          else if(r[F.rId]!=null) missingRids.push(r[F.rId]);
+        }
+        const rids=[...new Set(missingRids)];
         if(rids.length) liths.push(...await odBatchIds(F.Li,F.lRep,ptype(F.Li,F.lRep),rids,lSel,sig));
       }catch(e){
         if(e.aborted) throw e;
