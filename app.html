@@ -2540,7 +2540,7 @@ function candidates(fList){
   return (fList||filtered()).filter(sectionOK).map(b=>({b,r:projectToLine(xy,P.fwd([b.lat,b.lon]))})).filter(x=>x.r.d<=w&&!x.r.beyond).sort((a,b)=>a.r.ch-b.r.ch);
 }
 function updateBuildBtn(nSel){
-  const btn=$('btnSection'); if(!btn||secBusy) return;
+  const btn=$('btnSection'); if(!btn) return;
   if(!LINE||LINE.length<2){ btn.textContent='Draw a section line first'; btn.disabled=true; }
   else if(nSel===0){ btn.textContent='Select boreholes to build'; btn.disabled=true; }
   else { btn.textContent=`Build cross section (${nSel} well${nSel===1?'':'s'})`; btn.disabled=false; }
