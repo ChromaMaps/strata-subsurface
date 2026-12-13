@@ -1205,8 +1205,8 @@ function bedrockModel(S,items){
   const L=Math.max(100,num($('brRange').value)??500), sG=Math.max(1,num($('brSigma').value)??15), ord=$('optBias').checked, ctl=Math.max(0,num($('brCtl').value)??0);
   const key=[BTOPO.key,L,sG,ord,ctl,items.length,BH.length,PICKED.size,S.ground?S.ground.length:0,[...BR_IGNORE].join(',')].join('|');
   if(S.bm&&S.bmKey===key) return S.bm;
-  if(S.gkey!==BTOPO.key){ // grid trend on the line, every 25 m plus every borehole chainage
-    const n=Math.max(2,Math.ceil(S.total/25)), chs=[...Array(n+1)].map((_,i)=>S.total*i/n).concat(S.items.map(i=>i.ch)).sort((a,b)=>a-b);
+  if(S.gkey!==BTOPO.key){ // grid trend on the line (capped at ~240 samples + every borehole chainage)
+    const n=Math.min(240,Math.max(40,Math.ceil(S.total/50))), chs=[...Array(n+1)].map((_,i)=>S.total*i/n).concat(S.items.map(i=>i.ch)).sort((a,b)=>a-b);
     S.gprof=chs.filter((c,i)=>!i||c-chs[i-1]>0.01).map(ch=>{const [la,lo]=linePointAt(S.P,S.xy,ch);return {ch,xy:lineXYAt(S.xy,ch),g:gridAt(la,lo)};}); S.gkey=BTOPO.key; }
   const pts=[],shallow=[];
   const addHit=(b,ch,collar,collarSrc,diff,hidden,off)=>{ const pk=bedrockPick(b,collar); if(pk.status!=='hit'||pk.elev==null) return false; if(brIgnored(b)) return true;
@@ -1214,10 +1214,13 @@ function bedrockModel(S,items){
     pts.push({key:b.source+'|'+b.id,id:b.id,name:b.name||b.id,ch,x,y,z:pk.elev,g,r:pk.elev-g,s:e.s,why:e.why,hidden,off}); return true; };
   for(const it of items){ if(addHit(it.b,it.ch,it.collar,it.collarSrc,it.diff,false,it.off)) continue;
     const pk=bedrockPick(it.b,it.collar); if(pk.status==='not_reached'&&pk.elev!=null) shallow.push({ch:it.ch,z:pk.elev,id:it.b.id}); }
-  if(ctl>0){ const shown=new Set(S.items.map(i=>i.b.source+'|'+i.b.id));
+  if(ctl>0){ const shown=new Set(S.items.map(i=>i.b.source+'|'+i.b.id)); const hCands=[];
     for(const b of filtered()){ if(b.elev==null||shown.has(b.source+'|'+b.id)||!b.intervals.some(t=>BEDROCK.has(t.cat))) continue;
       const r=projectToLine(S.xy,S.P.fwd([b.lat,b.lon])); if(r.d>ctl) continue;
-      addHit(b,r.ch,b.elev,b.elevSrc||'file',null,true,r.d*r.side); } }
+      hCands.push({b,r}); }
+    hCands.sort((a,b)=>a.r.d-b.r.d);
+    const maxHidden=Math.max(0,100-pts.length);
+    for(const {b,r} of hCands.slice(0,maxHidden)) addHit(b,r.ch,b.elev,b.elevSrc||'file',null,true,r.d*r.side); }
   let K;
   try{ K=krige(pts,L,sG,ord?BR_BIAS_SD:0); }
   catch(e){ logMsg('Bedrock kriging fallback: '+e.message,'err'); toast('Bedrock surface could not be solved (duplicate picks); showing picks only.',4500); return null; }
@@ -1294,15 +1297,23 @@ function filtered(){
     return true;
   });
 }
+let bhMarkers=new Map(), bhInSec=new Set();
+function updateSectionHighlights(){
+  const next=new Set(SECTION?SECTION.items.map(i=>bhKey(i.b)):[]);
+  for(const k of bhInSec){ if(!next.has(k)){ const m=bhMarkers.get(k); if(m) m.setStyle({radius:5,weight:1,color:'#102030'}); } }
+  for(const k of next){ if(!bhInSec.has(k)){ const m=bhMarkers.get(k); if(m){ m.setStyle({radius:7,weight:2.5,color:'#f2a541'}); m.bringToFront(); } } }
+  bhInSec=next;
+}
 function render(){
-  bhLayer.clearLayers();
+  bhLayer.clearLayers(); bhMarkers.clear();
   const f=filtered(), lbl=$('qLabels').checked, inSec=new Set(SECTION?SECTION.items.map(i=>bhKey(i.b)):[]);
+  bhInSec=inSec;
   for(const b of f){
-    const hit=inSec.has(bhKey(b));
+    const k=bhKey(b), hit=inSec.has(k);
     const m=L.circleMarker([b.lat,b.lon],{radius:hit?7:5,weight:hit?2.5:1,color:hit?'#f2a541':'#102030',fillColor:bhColor(b),fillOpacity:.9});
     m.on('click',()=>{ if(!drawPts&&!rulerOn&&!placeTbhOn) openBH(b); });
     m.bindTooltip(`${esc(b.name||b.id)}<br>${b.depth!=null?b.depth.toFixed(1)+' m deep':''}`,lbl?{permanent:true,direction:'right',className:'bhlbl',offset:[6,0]}:{});
-    bhLayer.addLayer(m);
+    bhLayer.addLayer(m); bhMarkers.set(k,m);
   }
   if(LINE) refreshPicks(false,f);
   const srcs=[...new Set(BH.map(b=>b.source))].sort();
@@ -1903,14 +1914,30 @@ $('btnAw').onclick=fetchAwwid;
 
 
 /* ============ DEM elevations (Open-Meteo, Copernicus 90 m) ============ */
-async function demLookup(pts){ // pts [[lat,lon]] -> elev[] (null where unavailable)
-  const out=[];
-  for(let i=0;i<pts.length;i+=100){ const c=pts.slice(i,i+100);
-    const j=await netJSON(`https://api.open-meteo.com/v1/elevation?latitude=${c.map(p=>(+p[0]).toFixed(5)).join(',')}&longitude=${c.map(p=>(+p[1]).toFixed(5)).join(',')}`);
+const DEM_PT_CACHE=new Map(); // "lat,lon" (~55 m cell) -> elev
+const demPtKey=(la,lo)=>`${Math.round(la*2000)},${Math.round(lo*2000)}`;
+async function demLookup(pts,signal=null){ // pts [[lat,lon]] -> elev[] (null where unavailable)
+  const out=new Array(pts.length).fill(null), missIdx=[], missPts=[];
+  for(let i=0;i<pts.length;i++){
+    const k=demPtKey(pts[i][0],pts[i][1]);
+    if(DEM_PT_CACHE.has(k)) out[i]=DEM_PT_CACHE.get(k);
+    else { missIdx.push(i); missPts.push(pts[i]); }
+  }
+  if(!missPts.length) return out;
+  const batches=[];
+  for(let i=0;i<missPts.length;i+=100) batches.push({start:i,c:missPts.slice(i,i+100)});
+  await pool(batches,3,async({start,c})=>{
+    if(signal&&signal.aborted){ const e=new Error('cancelled'); e.aborted=true; throw e; }
+    const j=await netJSON(`https://api.open-meteo.com/v1/elevation?latitude=${c.map(p=>(+p[0]).toFixed(5)).join(',')}&longitude=${c.map(p=>(+p[1]).toFixed(5)).join(',')}`,signal);
     const el=Array.isArray(j.elevation)?j.elevation:[];
     if(el.length!==c.length) throw new Error(`DEM returned ${el.length} values for ${c.length} points`);
-    out.push(...el.map(v=>(v==null||!isFinite(v)||v<-100)?null:+v));
-    if(i+100<pts.length) await sleep(250); }
+    for(let k=0;k<c.length;k++){
+      const v=el[k], val=(v==null||!isFinite(v)||v<-100)?null:+v;
+      out[missIdx[start+k]]=val;
+      if(DEM_PT_CACHE.size>6000) DEM_PT_CACHE.clear();
+      DEM_PT_CACHE.set(demPtKey(c[k][0],c[k][1]),val);
+    }
+  });
   return out;
 }
 
@@ -1945,6 +1972,8 @@ function lineChanged(){
   editSnap=null; refreshPicks(false);
   if(SECTION) buildSection(); else render();
 }
+let _paintRaf=0;
+function paintLineSoon(){ if(_paintRaf) return; _paintRaf=requestAnimationFrame(()=>{ _paintRaf=0; paintLine(); }); }
 function paintMids(){
   midLayer.clearLayers(); if(!editMode||!LINE) return;
   for(let i=0;i<LINE.length-1;i++){
@@ -1952,8 +1981,8 @@ function paintMids(){
     const m=L.marker([(a[0]+b[0])/2,(a[1]+b[1])/2],{draggable:true,icon:midIcon,zIndexOffset:900}).addTo(midLayer);
     let idx=null;
     m.on('dragstart',()=>{ beginEdit(); idx=i+1; const q=m.getLatLng(); LINE.splice(idx,0,[q.lat,q.lng]); editLayer.clearLayers(); });
-    m.on('drag',()=>{ const q=m.getLatLng(); LINE[idx]=[q.lat,q.lng]; paintLine(); });
-    m.on('dragend',()=>{ paintHandles(); lineChanged(); });
+    m.on('drag',()=>{ const q=m.getLatLng(); LINE[idx]=[q.lat,q.lng]; paintLineSoon(); });
+    m.on('dragend',()=>{ if(_paintRaf){cancelAnimationFrame(_paintRaf);_paintRaf=0;} paintLine(); paintHandles(); lineChanged(); });
   }
 }
 function paintHandles(){
@@ -1961,8 +1990,8 @@ function paintHandles(){
   LINE.forEach((p,i)=>{
     const h=L.marker(p,{draggable:true,icon:vIcon(i,LINE.length),zIndexOffset:1000}).addTo(editLayer);
     h.on('dragstart',()=>{ beginEdit(); midLayer.clearLayers(); });
-    h.on('drag',()=>{ const q=h.getLatLng(); LINE[i]=[q.lat,q.lng]; paintLine(); });
-    h.on('dragend',()=>{ paintHandles(); lineChanged(); });
+    h.on('drag',()=>{ const q=h.getLatLng(); LINE[i]=[q.lat,q.lng]; paintLineSoon(); });
+    h.on('dragend',()=>{ if(_paintRaf){cancelAnimationFrame(_paintRaf);_paintRaf=0;} paintLine(); paintHandles(); lineChanged(); });
     h.on('contextmenu',e=>{ L.DomEvent.stop(e);
       if(LINE.length<=2) return toast('A section needs at least 2 points');
       beginEdit(); LINE.splice(i,1); paintLine(); paintHandles(); lineChanged(); });
@@ -1973,10 +2002,11 @@ function startLineDrag(e){
   if(!editMode||drawPts) return; L.DomEvent.stop(e); if(e.originalEvent) e.originalEvent.preventDefault();
   beginEdit(); const s=e.latlng, base=LINE.map(p=>p.slice()); let done=false;
   map.dragging.disable(); editLayer.clearLayers(); midLayer.clearLayers();
-  const mv=ev=>{ const dLat=ev.latlng.lat-s.lat, dLon=ev.latlng.lng-s.lng; LINE=base.map(p=>[p[0]+dLat,p[1]+dLon]); paintLine(); };
+  const mv=ev=>{ const dLat=ev.latlng.lat-s.lat, dLon=ev.latlng.lng-s.lng; LINE=base.map(p=>[p[0]+dLat,p[1]+dLon]); paintLineSoon(); };
   const up=()=>{ if(done) return; done=true;
     map.off('mousemove',mv); map.off('mouseup',up); document.removeEventListener('mouseup',up);
-    map.dragging.enable(); map.getContainer().style.cursor=''; paintHandles(); lineChanged(); };
+    if(_paintRaf){cancelAnimationFrame(_paintRaf);_paintRaf=0;}
+    map.dragging.enable(); map.getContainer().style.cursor=''; paintLine(); paintHandles(); lineChanged(); };
   map.on('mousemove',mv); map.on('mouseup',up); document.addEventListener('mouseup',up);
 }
 function setEditMode(on){
@@ -2093,64 +2123,88 @@ function interpGround(ground,ch){
   for(let i=1;i<ground.length;i++) if(ch<=ground[i][0]){const [c0,z0]=ground[i-1],[c1,z1]=ground[i];return z0+(z1-z0)*(ch-c0)/((c1-c0)||1);}
   return ground[ground.length-1][1];
 }
-let secBusy=false, secPending=false;
+let secTok=0, secDemCtl=null;
 async function buildSection(){
   if(!LINE) return toast('Draw or upload a section line first');
   if(!PICK_INITIALIZED) refreshPicks(true);
-  if(secBusy){ secPending=true; return; } secBusy=true; $('btnSection').disabled=true; $('btnSection').textContent='Building…';
+  // Cancel any in-flight DEM request from an earlier drag immediately
+  const tok=++secTok;
+  if(secDemCtl){ secDemCtl.abort(); secDemCtl=null; }
   try{
     const w=num($('corr').value)||1000, P=localProj(LINE), xy=LINE.map(P.fwd);
     const total=projectToLine(xy,xy[0]).total;
-    const items=[];
-    for(const b of filtered()){
-      if(!PICKED.has(b.source+'|'+b.id)||!sectionOK(b)) continue;
-      const r=projectToLine(xy,P.fwd([b.lat,b.lon]));
-      if(r.d<=w && !r.beyond) items.push({b,ch:r.ch,off:r.d*r.side,collar:b.elev,collarSrc:b.elev!=null?(b.elevSrc||'file'):null});
-    }
-    items.sort((a,b)=>a.ch-b.ch);
-    if(!items.length){ SECTION=null; closeSection(); render(); toast('No selected boreholes inside the corridor'); return; }
-    // DEM ground profile (cached per alignment so toggling wells updates instantly)
-    let ground=null, demNote='';
+    const mkItems=()=> {
+      const arr=[];
+      for(const b of filtered()){
+        if(!PICKED.has(b.source+'|'+b.id)||!sectionOK(b)) continue;
+        const r=projectToLine(xy,P.fwd([b.lat,b.lon]));
+        if(r.d<=w && !r.beyond) arr.push({b,ch:r.ch,off:r.d*r.side,collar:b.elev,collarSrc:b.elev!=null?(b.elevSrc||'file'):null});
+      }
+      return arr.sort((a,b)=>a.ch-b.ch);
+    };
+    const items=mkItems();
+    if(!items.length){ SECTION=null; closeSection(); updateSectionHighlights(); toast('No selected boreholes inside the corridor'); return; }
+
+    const applyAndDraw=(ground,demNote)=>{
+      const cur=mkItems();
+      if(ground) for(const it of cur) if(it.collar!=null){ const g=interpGround(ground,it.ch); if(g!=null) it.diff=+(it.collar-g).toFixed(1); }
+      if($('optSnap').checked) for(const it of cur) if(it.collar==null && ground){ const z=interpGround(ground,it.ch); if(z!=null){it.collar=+z.toFixed(1); it.collarSrc='DEM profile (estimated)';} }
+      const relative=cur.length>0 && cur.every(i=>i.collar==null);
+      const missing=cur.filter(i=>i.collar==null).length;
+      SECTION={items:cur,total,w,relative,missing,ground:relative?null:ground,P,xy};
+      selectedColumn=-1; openSection(); drawSection(); updateSectionHighlights(); if(typeof v3SelSoon==='function') v3SelSoon();
+      const nDem=cur.filter(i=>(i.collarSrc||'').startsWith('DEM')).length;
+      $('secStat').textContent=`${cur.length} boreholes within ±${w} m · ${(total/1000).toFixed(2)} km`+
+        (ground&&!relative?` · ground from 90 m DEM`:'')+(nDem?` · ${nDem} collar elev. from DEM`:'')+
+        (missing?` · ⚠ ${missing} missing collar elevation${relative?' (depth-only section)':' (excluded from elevation plot)'}: ${cur.filter(i=>i.collar==null).slice(0,8).map(i=>i.b.id).join(', ')}${missing>8?'…':''}`:'')+demNote;
+      refreshExportState();
+    };
+
+    // Check DEM cache first
+    let ground=null;
     const lineKey=JSON.stringify(LINE.map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)]));
     if($('optDem').checked){
       if(window._secDemCache && window._secDemCache.key===lineKey){
         ground=window._secDemCache.ground;
       } else {
-        let cached=null;
-        try{ const list=await DB.get('secDemCache'); if(Array.isArray(list)) cached=list.find(x=>x&&x.key===lineKey); }catch(_){}
-        if(cached&&cached.ground&&cached.ground.length>=2){
-          ground=cached.ground;
-          window._secDemCache={key:lineKey,ground};
-        } else {
-          const n=Math.min(200,Math.max(30,Math.round(total/100)));
-          const chs=[...Array(n+1)].map((_,i)=>total*i/n);
-          try{
-            $('secStat').textContent='Sampling DEM along the line…';
-            const el=await demLookup(chs.map(c=>linePointAt(P,xy,c)));
-            ground=chs.map((c,i)=>[c,el[i]]).filter(g=>g[1]!=null&&isFinite(g[1]));
-            if(ground.length<2) ground=null;
-            if(ground){
-              window._secDemCache={key:lineKey,ground};
-              (async()=>{ try{ const prev=await DB.get('secDemCache'); const arr=Array.isArray(prev)?prev.filter(x=>x&&x.key!==lineKey):[]; arr.unshift({key:lineKey,ground}); await DB.put('secDemCache',arr.slice(0,5)); }catch(_){} })();
-            }
-          }catch(e){ demNote=' · DEM unavailable ('+(VIA_HELPER||window.WW_HOSTED?e.message:'run strata_server.py')+')'; logMsg('Section DEM: '+e.message,'err'); }
-        }
+        try{ const list=await DB.get('secDemCache'); const cached=Array.isArray(list)&&list.find(x=>x&&x.key===lineKey);
+          if(cached&&cached.ground&&cached.ground.length>=2){ ground=cached.ground; window._secDemCache={key:lineKey,ground}; } }catch(_){}
       }
     }
-    // Supplied collar elevations are authoritative; DEM is an estimate for missing values only.
-    if(ground) for(const it of items) if(it.collar!=null){ const g=interpGround(ground,it.ch); if(g!=null) it.diff=+(it.collar-g).toFixed(1); }
-    if($('optSnap').checked) for(const it of items) if(it.collar==null && ground){ const z=interpGround(ground,it.ch); if(z!=null){it.collar=+z.toFixed(1); it.collarSrc='DEM profile (estimated)';} }
-    const relative=items.length>0 && items.every(i=>i.collar==null);
-    const missing=items.filter(i=>i.collar==null).length;
-    SECTION={items,total,w,relative,missing,ground:relative?null:ground,P,xy};
-    selectedColumn=-1; openSection(); drawSection(); render(); if(typeof v3SelSoon==='function') v3SelSoon();
-    const nDem=items.filter(i=>(i.collarSrc||'').startsWith('DEM')).length;
-    $('secStat').textContent=`${items.length} boreholes within ±${w} m · ${(total/1000).toFixed(2)} km`+
-      (ground&&!relative?` · ground from 90 m DEM`:'')+(nDem?` · ${nDem} collar elev. from DEM`:'')+
-      (missing?` · ⚠ ${missing} missing collar elevation${relative?' (depth-only section)':' (excluded from elevation plot)'}: ${items.filter(i=>i.collar==null).slice(0,8).map(i=>i.b.id).join(', ')}${missing>8?'…':''}`:'')+demNote;
-    refreshExportState();
-  } catch(e){logMsg('Cross-section error: '+e.message,'err');toast('Cross-section failed: '+e.message,5000);}
-    finally { secBusy=false; updatePickBtn(candidates()); if(secPending){ secPending=false; if(SECTION) buildSection(); } }
+    if(tok!==secTok) return;
+
+    // Render immediately (instant feedback on drag)
+    if(ground || !$('optDem').checked){
+      applyAndDraw(ground,'');
+      updatePickBtn(candidates());
+      return;
+    }
+
+    // Progressive render: show section right away while a single Open-Meteo DEM request runs in background
+    applyAndDraw(null,' · loading 90 m DEM…');
+    const n=Math.min(99,Math.max(30,Math.round(total/120)));
+    const chs=[...Array(n+1)].map((_,i)=>total*i/n);
+    const ctl=new AbortController(); secDemCtl=ctl;
+    try{
+      const el=await demLookup(chs.map(c=>linePointAt(P,xy,c)),ctl.signal);
+      if(tok!==secTok) return;
+      ground=chs.map((c,i)=>[c,el[i]]).filter(g=>g[1]!=null&&isFinite(g[1]));
+      if(ground.length<2) ground=null;
+      if(ground){
+        window._secDemCache={key:lineKey,ground};
+        (async()=>{ try{ const prev=await DB.get('secDemCache'); const arr=Array.isArray(prev)?prev.filter(x=>x&&x.key!==lineKey):[]; arr.unshift({key:lineKey,ground}); await DB.put('secDemCache',arr.slice(0,8)); }catch(_){} })();
+      }
+      applyAndDraw(ground,'');
+    }catch(e){
+      if(e.aborted||tok!==secTok) return;
+      const demNote=' · DEM unavailable ('+(VIA_HELPER||window.WW_HOSTED?e.message:'run strata_server.py')+')';
+      logMsg('Section DEM: '+e.message,'err');
+      applyAndDraw(null,demNote);
+    }finally{
+      if(secDemCtl===ctl) secDemCtl=null;
+      if(tok===secTok) updatePickBtn(candidates());
+    }
+  } catch(e){ logMsg('Cross-section error: '+e.message,'err'); toast('Cross-section failed: '+e.message,5000); updatePickBtn(candidates()); }
 }
 $('btnSection').onclick=buildSection;
 ['vex','maxDepth','optCorr','optPicks','optBand','optTrend','optBias','brRange','brSigma','brCtl','maxRockGap','optTrim'].forEach(id=>$(id).addEventListener('change',()=>SECTION&&drawSection()));
