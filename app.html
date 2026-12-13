@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>WaterWell V3.23</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230c1218'/%3E%3Cpath d='M6 12l10-4.5L26 12l-10 4.5L6 12z' fill='none' stroke='%233fb6a8' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M6 17.5L16 22l10-4.5M6 22.5L16 27l10-4.5' fill='none' stroke='%23e6edf3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' opacity='.88'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0c1218">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
@@ -25,12 +27,13 @@
   --accent:#3fb6a8;
   --accent2:#f2a541;
   --danger:#e5534b;
-  --glass-font:system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+  --glass-font:"Inter Tight",system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono-font:"JetBrains Mono",ui-monospace,Consolas,monospace;
   --glass-ink:#e6ecef;
   --glass-mute:#8fa3b5;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;font-family:var(--glass-font);background:var(--bg);color:var(--text);font-size:13px;-webkit-font-smoothing:antialiased}
+html,body{margin:0;height:100%;font-family:var(--glass-font);background:var(--bg);color:var(--text);font-size:13.5px;-webkit-font-smoothing:antialiased}
 
 /* ---------- Glass UI kit (adapted from Slope Walk) ---------- */
 .gb{--gl:#36434d;position:relative;isolation:isolate;overflow:hidden;height:36px;padding:0 14px;border-radius:999px;border:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;
@@ -75,9 +78,10 @@ body.side-collapsed #app>header{grid-column:1}
 body.side-collapsed #side{display:none}
 #btnSideToggle{width:32px;height:32px;padding:0;flex:none}
 #app>header{grid-column:1/3;display:flex;align-items:center;gap:10px;padding:0 14px;background:linear-gradient(180deg,#16202a,#111922);border-bottom:1px solid var(--line)}
-#app>header h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;gap:6px;white-space:nowrap}
-#app>header h1 span{color:var(--accent);font-weight:600;font-size:12px;padding:2px 7px;border-radius:999px;background:rgba(63,182,168,.12);border:1px solid rgba(63,182,168,.28)}
-#app>header .stat{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app>header h1{font-size:15.5px;margin:0;font-weight:500;letter-spacing:-.015em;display:flex;align-items:center;gap:8px;white-space:nowrap;color:#fff}
+#app>header h1 b{color:var(--accent);font-weight:600}
+#app>header h1 .ver{color:var(--accent);font:500 10.5px/1 var(--mono-font);padding:3px 7px;border-radius:999px;background:rgba(63,182,168,.12);border:1px solid rgba(63,182,168,.28);letter-spacing:.03em}
+#app>header .stat{color:var(--muted);font:400 11.5px/1.2 var(--mono-font);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #app>header .spacer{flex:1}
 
 #side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
@@ -135,8 +139,13 @@ summary:hover{background:rgba(255,255,255,.04);color:#fff}
 #app button:hover,.modal button:hover{background:#2c3d4f;border-color:rgba(255,255,255,.22)}
 #app button.pri,.modal button.pri{background:var(--accent);border-color:var(--accent);color:#06201d;font-weight:600}
 #app button.pri:hover,.modal button.pri:hover{background:#4ac6b8}
-#app button.warn{background:var(--accent2);border-color:var(--accent2);color:#261600;font-weight:600}
+#app button.accent-btn{background:rgba(63,182,168,.14);border-color:rgba(63,182,168,.42);color:#9be6dc;font-weight:600}
+#app button.accent-btn:hover{background:rgba(63,182,168,.24);border-color:var(--accent);color:#fff}
+body.drawing #btnDraw{background:var(--accent2);border-color:var(--accent2);color:#261600;font-weight:600}
+#app button.warn,.modal button.warn{background:var(--accent2);border-color:var(--accent2);color:#261600;font-weight:600}
 #app button.warn:hover{background:#f5b459}
+.tabcnt,.pill,#awArea,#awProg,#gridStatus,.pnl .prow .val,#section .bar .stat,.tbh-meta,table.kv td:last-child{font-variant-numeric:tabular-nums}
+.tabcnt,.pill,#gridStatus,.pnl .prow .val,#log{font-family:var(--mono-font)}
 #app button.del{background:transparent;border-color:rgba(229,83,75,.55);color:#ff8a80}
 #app button.del:hover{background:rgba(229,83,75,.14)}
 #app button:disabled,.modal button:disabled{opacity:.42;cursor:not-allowed}
@@ -290,7 +299,37 @@ button.mini{padding:4px 7px;flex:none}
 #v3Help{position:absolute;right:72px;bottom:12px;color:rgba(210,224,235,.68);font-size:10.5px;z-index:2;pointer-events:none;text-align:right;text-shadow:0 1px 3px #000}
 #v3Busy{position:absolute;left:50%;top:74px;transform:translateX(-50%);background:rgba(15,22,29,.9);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.15);color:#fff;padding:6px 15px;border-radius:999px;font-size:12px;z-index:28;display:none;pointer-events:none;white-space:nowrap;box-shadow:0 10px 24px #0008}
 
-@media(max-width:760px){#app{grid-template-columns:280px 1fr}#app>header .stat{display:none}}
+@media(max-width:820px){
+  #app{grid-template-columns:1fr}
+  #app>header{grid-column:1}
+  #app>header .stat{display:none}
+  #side{position:fixed;top:52px;bottom:0;left:0;width:min(324px,88vw);z-index:1500;box-shadow:18px 0 48px rgba(0,0,0,.65);transform:translateX(0);transition:transform .22s cubic-bezier(.22,1,.36,1)}
+  body.side-collapsed #side{display:flex;transform:translateX(-105%);box-shadow:none;pointer-events:none}
+  #sideBackdrop{display:block;position:fixed;inset:52px 0 0 0;z-index:1490;background:rgba(4,8,12,.52);backdrop-filter:blur(2px);transition:opacity .2s}
+  body.side-collapsed #sideBackdrop{opacity:0;pointer-events:none}
+}
+#sideBackdrop{display:none}
+
+/* ---------- Styled File Dropzones ---------- */
+.dropzone{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;border:1px dashed rgba(255,255,255,.2);background:rgba(8,13,18,.55);cursor:pointer;transition:border-color .15s,background .15s;margin:4px 0 7px!important}
+.dropzone:hover,.dropzone.drag{border-color:var(--accent);background:rgba(63,182,168,.1)}
+.dropzone svg{width:17px;height:17px;color:var(--accent);flex:none;opacity:.9}
+.dropzone .dz-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.dropzone .dz-name{color:var(--text);font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dropzone .dz-sub{color:var(--muted);font-size:10.5px}
+.dropzone.has-file{border-style:solid;border-color:rgba(63,182,168,.48);background:rgba(63,182,168,.08)}
+
+/* ---------- First-Run Empty Map Prompt & Map Drop Overlay ---------- */
+#mapEmptyPrompt{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:500;display:flex;align-items:center;gap:10px;max-width:min(520px,calc(100% - 28px));padding:9px 11px 9px 15px;border-radius:999px;background:rgba(13,20,27,.88);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border:1px solid rgba(255,255,255,.15);box-shadow:0 16px 36px -12px rgba(0,0,0,.78);color:var(--glass-ink);font-size:12.5px;line-height:1.35}
+#mapEmptyPrompt[hidden]{display:none}
+#mapEmptyPrompt b{color:#fff;font-weight:600}
+#mapEmptyPrompt .ep-btn{height:28px;padding:0 12px;border-radius:999px;background:var(--accent);border:0;color:#06201d;font:600 11.5px var(--glass-font);white-space:nowrap;cursor:pointer;flex:none}
+#mapEmptyPrompt .ep-btn:hover{background:#4ac6b8}
+#mapEmptyPrompt .ep-x{width:24px;height:24px;padding:0;border-radius:999px;background:rgba(255,255,255,.08);border:0;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+#mapEmptyPrompt .ep-x:hover{background:rgba(255,255,255,.16);color:#fff}
+@media(max-width:600px){#mapEmptyPrompt{border-radius:16px;flex-wrap:wrap;bottom:14px}}
+#mapDropHint{position:absolute;inset:12px;z-index:900;display:none;align-items:center;justify-content:center;border-radius:18px;border:2px dashed var(--accent);background:rgba(12,18,24,.78);backdrop-filter:blur(8px);color:#fff;font:500 15px var(--glass-font);pointer-events:none}
+#mapDropHint.on{display:flex}
 
 /* ---------- Floating Glass Borehole Inspector ---------- */
 #bhCard{
@@ -496,7 +535,7 @@ body:not(.on-landing) #landing{display:none!important}
           <path d="M3 8l9-4 9 4-9 4-9-4z" fill="none" stroke="#3fb6a8" stroke-width="2" stroke-linejoin="round"/>
           <path d="M3 13l9 4 9-4M3 18l9 4 9-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
         </svg>
-        Water<b>Well</b>
+        <span>Water<b>Well</b></span>
       </a>
       <button class="lpill" id="srcBtn" type="button" aria-expanded="false">
         <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="5" rx="6.5" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 5v10c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5V5M3.5 10c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
@@ -586,7 +625,7 @@ body:not(.on-landing) #landing{display:none!important}
 <div id="app">
 <header>
   <button class="gb sm" id="btnSideToggle" title="Minimize / expand sidebar" aria-label="Toggle sidebar"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="7.5" y1="3.5" x2="7.5" y2="16.5" stroke="currentColor" stroke-width="1.6"/></svg></button>
-  <h1 id="btnBackLanding" title="Back to overview">WaterWell <span>V3.23</span></h1>
+  <h1 id="btnBackLanding" title="Back to overview"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4 9 4-9 4-9-4z" fill="none" stroke="#3fb6a8" stroke-width="2" stroke-linejoin="round"/><path d="M3 13l9 4 9-4M3 18l9 4 9-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/></svg><span>Water<b>Well</b></span><span class="ver">V3.23</span></h1>
   <span class="stat" id="stat">No data loaded</span>
   <span class="mode" id="modeTag">Drawing section: click to add points, double-click to finish, Esc to cancel</span><span class="mode" id="rulerTag">Measuring: click points, double-click or Esc to finish, click the ruler again to clear</span><span class="mode" id="testBhTag">Placing test BH: click on the map to drop a planned borehole, Esc to cancel</span>
   <div class="spacer"></div>
@@ -642,11 +681,19 @@ body:not(.on-landing) #landing{display:none!important}
     </div>
 
     <details id="dataImport"><summary>Import your own boreholes</summary><div class="box">
-      <label for="fBH">Borehole / collar file (or an AGS ZIP)</label><input accept=".txt,.csv,.tsv,.xls,.xlsx,.zip" id="fBH" type="file"/>
-      <label for="fINT">Lithology intervals (optional)</label><input accept=".txt,.csv,.tsv,.xls,.xlsx" id="fINT" type="file"/>
+      <label class="dropzone" for="fBH" id="dzBH">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span class="dz-txt"><span class="dz-name" id="fBHName">Borehole / collar file (or AGS ZIP)</span><span class="dz-sub">Click or drop CSV, TSV, TXT, Excel, ZIP</span></span>
+        <input accept=".txt,.csv,.tsv,.xls,.xlsx,.zip" id="fBH" type="file" hidden/>
+      </label>
+      <label class="dropzone" for="fINT" id="dzINT">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span class="dz-txt"><span class="dz-name" id="fINTName">Lithology intervals (optional)</span><span class="dz-sub">Click or drop CSV, TSV, TXT, Excel</span></span>
+        <input accept=".txt,.csv,.tsv,.xls,.xlsx" id="fINT" type="file" hidden/>
+      </label>
       <label for="srcLabel">Source label</label><input id="srcLabel" value="AGS"/>
       <div class="btns"><button class="pri" id="btnImport">Import</button></div>
-      <div class="hint">CSV, TXT, TSV or Excel. Coordinates may be geographic or supported Alberta projected systems. An AGS ZIP such as DIG 2014-0012 can be chosen here too.</div>
+      <div class="hint">Coordinates may be geographic or supported Alberta projected systems. An AGS ZIP such as DIG 2014-0012 can be dropped here or onto the map.</div>
     </div></details>
 
     <div class="extra-tools">
@@ -669,7 +716,7 @@ body:not(.on-landing) #landing{display:none!important}
 
     <div class="section-step">
       <div class="step-heading"><b>Alignment &amp; corridor</b></div>
-      <div class="btns"><button class="warn" id="btnDraw">Draw section line</button><button id="btnClearLine">Clear line</button></div>
+      <div class="btns"><button class="accent-btn" id="btnDraw">Draw section line</button><button id="btnClearLine">Clear line</button></div>
       <hr class="card-div">
       <label for="corr">Corridor half-width (m either side)</label><input id="corr" type="number" value="1000"/>
       <div class="chips" id="corrChips">
@@ -695,7 +742,7 @@ body:not(.on-landing) #landing{display:none!important}
         <div><label for="tbhDepth">Planned depth (m)</label><input id="tbhDepth" type="number" min="1" step="1" value="30"/></div>
         <div style="flex:1.1"><label for="tbhName">Label (optional)</label><input id="tbhName" placeholder="Auto (TBH-1)"/></div>
       </div>
-      <div class="btns"><button class="warn" id="btnPlaceTBH">Place test BH on map</button><button id="btnClearTBH" disabled>Clear</button></div>
+      <div class="btns"><button class="accent-btn" id="btnPlaceTBH">Place test BH on map</button><button id="btnClearTBH" disabled>Clear</button></div>
       <div id="tbhList" class="hint">Click "Place test BH on map", then click anywhere on the 2D map to predict bedrock depth. Drag markers to move them.</div>
     </div></details>
 
@@ -720,7 +767,7 @@ body:not(.on-landing) #landing{display:none!important}
     <details id="sectionAdvanced"><summary>Advanced section settings</summary><div class="box">
       <label for="vex">Vertical exaggeration / section scale</label><select id="vex"><option selected="" value="fit">Fit to window</option><option value="5">V.E. 5×</option><option value="10">V.E. 10×</option><option value="20">V.E. 20×</option><option value="50">V.E. 50×</option><option value="100">V.E. 100×</option></select>
       <label for="maxDepth">Max depth shown (m below ground, 0 = all)</label><input id="maxDepth" min="0" step="10" type="number" value="0"/>
-      <label class="chk"><input checked="" id="optDem" type="checkbox"/>Ground profile from DEM (needs helper)</label>
+      <label class="chk"><input checked="" id="optDem" type="checkbox"/>Ground profile from DEM (Copernicus 90 m)</label>
       <label class="chk"><input checked="" id="optSnap" type="checkbox"/>Estimate missing collar elevations from DEM only (never overwrite supplied values)</label>
       <label class="chk"><input checked="" id="optTrim" type="checkbox"/>Zoom section to boreholes</label>
       <div class="hint">DEM elevations are estimates; surveyed elevations are preserved.</div>
@@ -748,9 +795,16 @@ body:not(.on-landing) #landing{display:none!important}
     </div>
   </section>
 </aside>
+<div id="sideBackdrop" aria-hidden="true"></div>
 
 <div id="main">
   <div id="map"></div>
+  <div id="mapEmptyPrompt" role="status">
+    <span>Zoom in and <b>fetch Alberta water wells</b>, or drop a CSV / Excel / AGS ZIP here.</span>
+    <button type="button" class="ep-btn" id="btnEmptyFetch">Fetch here</button>
+    <button type="button" class="ep-x" id="btnEmptyClose" title="Dismiss" aria-label="Dismiss hint">✕</button>
+  </div>
+  <div id="mapDropHint">Drop borehole CSV, Excel or AGS ZIP to import</div>
   <div id="bhCard" role="dialog" aria-label="Borehole log">
     <div class="bhhd" id="bhDragHandle" title="Drag to move · double-click to minimize"><b id="dTitle"></b><button id="dMin" title="Minimize">−</button><button id="dClose" title="Close (Esc)">✕</button></div>
     <div class="bhnav"><button id="bhPrev" title="Previous well (←)">◀</button><select id="bhSel" title="Jump to a well"></select><button id="bhNext" title="Next well (→)">▶</button></div>
@@ -1253,6 +1307,7 @@ function render(){
   if(LINE) refreshPicks(false,f);
   const srcs=[...new Set(BH.map(b=>b.source))].sort();
   $('stat').textContent=BH.length?`${BH.length.toLocaleString()} boreholes loaded · ${f.length.toLocaleString()} shown · ${srcs.length} source(s)`:'No data loaded';
+  if($('mapEmptyPrompt')) $('mapEmptyPrompt').hidden = BH.length>0 || window.__emptyPromptDismissed;
   updateStatus(f);
 }
 function refreshFilters(){
@@ -1358,7 +1413,40 @@ function setSideCollapsed(on){
   },60);
 }
 $('btnSideToggle').onclick=()=>setSideCollapsed(!document.body.classList.contains('side-collapsed'));
-try{ if(localStorage.getItem('strataSideCollapsed')==='1') setSideCollapsed(true); }catch(_){}
+if($('sideBackdrop')) $('sideBackdrop').onclick=()=>setSideCollapsed(true);
+try{ if(localStorage.getItem('strataSideCollapsed')==='1'||window.innerWidth<=820) setSideCollapsed(true); }catch(_){}
+
+/* Styled dropzones, map drag-and-drop, and first-run map prompt */
+(()=>{
+  function wireDZ(zoneId, inputId, nameId, fallback){
+    const z=$(zoneId), inp=$(inputId), nm=$(nameId); if(!z||!inp||!nm) return;
+    const sync=()=>{ const f=inp.files&&inp.files[0]; nm.textContent=f?f.name:fallback; z.classList.toggle('has-file',!!f); };
+    inp.addEventListener('change',sync);
+    z.addEventListener('dragover',e=>{ e.preventDefault(); z.classList.add('drag'); });
+    z.addEventListener('dragleave',()=>z.classList.remove('drag'));
+    z.addEventListener('drop',e=>{ e.preventDefault(); z.classList.remove('drag');
+      if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length){ const dt=new DataTransfer(); dt.items.add(e.dataTransfer.files[0]); inp.files=dt.files; sync(); } });
+  }
+  wireDZ('dzBH','fBH','fBHName','Borehole / collar file (or AGS ZIP)');
+  wireDZ('dzINT','fINT','fINTName','Lithology intervals (optional)');
+  if($('btnEmptyFetch')) $('btnEmptyFetch').onclick=()=>{$('btnAw').click();};
+  if($('btnEmptyClose')) $('btnEmptyClose').onclick=()=>{ window.__emptyPromptDismissed=true; $('mapEmptyPrompt').hidden=true; };
+  const main=$('main'), hint=$('mapDropHint'); let depth=0;
+  if(main&&hint){
+    main.addEventListener('dragenter',e=>{ if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){ depth++; hint.classList.add('on'); } });
+    main.addEventListener('dragover',e=>{ if(depth>0) e.preventDefault(); });
+    main.addEventListener('dragleave',()=>{ depth=Math.max(0,depth-1); if(!depth) hint.classList.remove('on'); });
+    main.addEventListener('drop',async e=>{
+      depth=0; hint.classList.remove('on');
+      const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; if(!f) return;
+      e.preventDefault();
+      if(!/\.(csv|tsv|txt|xlsx?|zip)$/i.test(f.name)) return toast('Drop a CSV, TSV, TXT, Excel or AGS ZIP file');
+      if(/\.zip$/i.test(f.name)){ try{ await importAgsZip(new Uint8Array(await f.arrayBuffer()),f.name); }catch(err){ toast('ZIP import failed: '+err.message,5000); } return; }
+      const dt=new DataTransfer(); dt.items.add(f); $('fBH').files=dt.files; $('fBH').dispatchEvent(new Event('change'));
+      $('dataImport').open=true; $('btnImport').click();
+    });
+  }
+})();
 
 /* Draggable floating borehole inspector (#bhCard) */
 function clampBhCard(){
@@ -3520,8 +3608,8 @@ function setPlaceTBH(on){
   placeTbhOn=!!on;
   document.body.classList.toggle('placing-tbh',placeTbhOn);
   $('btnPlaceTBH').textContent=placeTbhOn?'Cancel placing (Esc)':'Place test BH on map';
-  $('btnPlaceTBH').classList.toggle('pri',placeTbhOn);
-  $('btnPlaceTBH').classList.toggle('warn',!placeTbhOn);
+  $('btnPlaceTBH').classList.toggle('warn',placeTbhOn);
+  $('btnPlaceTBH').classList.toggle('accent-btn',!placeTbhOn);
   if(placeTbhOn){ if(drawPts) endDraw(true); if(rulerOn) setRuler(false); setEditMode(false); }
 }
 $('btnPlaceTBH').onclick=()=>setPlaceTBH(!placeTbhOn);
